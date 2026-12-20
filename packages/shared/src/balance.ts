@@ -14,6 +14,24 @@ export const POPULATION_FLOOR_SHARE = 0.2;
 export const POP_REGROWTH_PER_MONTH = 0.005;
 export const POP_LOSS_OCCUPIED_PER_MONTH = 0.01;
 export const POP_LOSS_PER_BATTLE_DAY = 0.02;
+/** Regrowth stops at this multiple of a region's starting population (assumed). */
+export const POPULATION_CAP_MULTIPLIER = 2;
+
+/**
+ * Soldiers a province can still recruit. Two limits apply:
+ *  - the province: 10% of its current population, minus recruits already in training there;
+ *  - the nation: all its soldiers (armies, garrisons, recruits in training) can't exceed
+ *    10% of its people, counting soldiers as people who left the population.
+ */
+export function recruitableNow(p: {
+  provincePopulation: number; provincePending: number;
+  nationPopulation: number; nationSoldiers: number; nationPending: number;
+}): number {
+  const local = Math.floor(p.provincePopulation * RECRUITABLE_SHARE) - p.provincePending;
+  const soldiers = p.nationSoldiers + p.nationPending;
+  const national = Math.floor((p.nationPopulation + soldiers) * RECRUITABLE_SHARE) - soldiers;
+  return Math.max(0, Math.min(local, national));
+}
 
 /* ----- occupation ----- */
 export const OCCUPIER_SHARE = 0.3;

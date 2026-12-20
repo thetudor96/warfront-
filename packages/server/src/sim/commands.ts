@@ -3,7 +3,7 @@
 // server only.
 
 import {
-  BUILDING_TYPES, POPULATION_FLOOR_SHARE, PROVINCES, RECRUITABLE_SHARE, REGIONS, UNIT_TYPES, canAfford, findPath,
+  BUILDING_TYPES, POPULATION_FLOOR_SHARE, PROVINCES, REGIONS, recruitableNow, UNIT_TYPES, canAfford, findPath,
   scaleResources, type Resources, type UnitStack,
 } from '@warfront/shared';
 import { armySpeed, ensureGarrison, garrisonOf, provincePopulation } from './helpers.ts';
@@ -36,8 +36,17 @@ function ownCity(w: World, nation: string, provinceId: string) {
 
 /** Soldiers that can still be recruited in the province right now. */
 export function recruitablePool(w: World, provinceId: string): number {
-  const pending = [...w.recruitOrders.values()].filter((o) => o.province === provinceId).reduce((s, o) => s + o.count, 0);
-  return Math.max(0, Math.floor(provincePopulation(w, provinceId) * RECRUITABLE_SHARE) - pending);
+  const nation = w.provinces.get(provinceId)!.owner;
+  const orders = [...w.recruitOrders.values()].filter((o) => o.nation === nation);
+  let nationPopulation = 0;
+  for (const r of w.regions.values()) if (r.owner === nation) nationPopulation += r.population;
+  let nationSoldiers = 0;
+  for (const a of w.armies.values()) if (a.nation === nation) nationSoldiers += soldiers(a);
+  return recruitableNow({
+    provincePopulation: provincePopulation(w, provinceId),
+    provincePending: orders.filter((o) => o.province === provinceId).reduce((s, o) => s + o.count, 0),
+    nationPopulation, nationSoldiers, nationPending: orders.reduce((s, o) => s + o.count, 0),
+  });
 }
 
 export function recruit(w: World, nation: string, provinceId: string, unitType: string, count: number) {
@@ -47,7 +56,7 @@ export function recruit(w: World, nation: string, provinceId: string, unitType: 
   if ((prov.buildings[t.requires.building] ?? 0) < t.requires.level) {
     fail(`Needs ${BUILDING_TYPES[t.requires.building].name} level ${t.requires.level}.`);
   }
-  if (count > recruitablePool(w, provinceId)) fail('Not enough recruitable population in this province.');
+  if (count > recruitablePool(w, provinceId)) fail(`Only ${recruitablePool(w, provinceId)} can be recruited here right now.`);
   pay(w, nation, scaleResources(t.costPer100, count / 100));
   // Recruits leave the population, spread across the province's regions.
   const total = provincePopulation(w, provinceId);

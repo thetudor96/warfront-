@@ -2,7 +2,7 @@
 
 import {
   BUILDING_TYPES, DESERTION_PER_DAY_EXHAUSTED, NATIONS, RESOURCE_KEYS, FOOD_PER_SOLDIER_PER_DAY, MORALE_HUNGRY_PER_WEEK, MORALE_REST_OWN_PER_DAY,
-  OCCUPIER_SHARE, POPULATION_FLOOR_SHARE, POP_LOSS_OCCUPIED_PER_MONTH, POP_REGROWTH_PER_MONTH, PROVINCES, REGIONS,
+  OCCUPIER_SHARE, POPULATION_FLOOR_SHARE, POP_LOSS_OCCUPIED_PER_MONTH, POP_REGROWTH_PER_MONTH, POPULATION_CAP_MULTIPLIER, PROVINCES, REGIONS,
   STAMINA_FORCED_MARCH, STAMINA_MARCH, STAMINA_REST_ENEMY, STAMINA_REST_OWN, SUPPLY_DAYS, TERRAIN_STAMINA_COST,
   UNIT_TYPES, FORCED_MARCH_SPEED, addResources, daysInMonth, edgeDays, emptyResources, isWeekEnd, regionDailyProduction,
   region as regionDef, scaleResources, staminaEffect, toDate,
@@ -235,7 +235,8 @@ function newMonth(w: World, month: number, rng: Rng) {
     if (r.occupier) {
       r.population = Math.max(floor, Math.round(r.population * (1 - POP_LOSS_OCCUPIED_PER_MONTH)));
     } else if (r.publicOrder >= 40 && w.nations.get(r.owner)!.stock.food > 0) {
-      r.population = Math.round(r.population * (1 + POP_REGROWTH_PER_MONTH));
+      const cap = def.basePopulation * POPULATION_CAP_MULTIPLIER;
+      if (r.population < cap) r.population = Math.min(cap, Math.round(r.population * (1 + POP_REGROWTH_PER_MONTH)));
     }
   }
 }

@@ -290,8 +290,14 @@ const polys: (Point[] | null)[] = seeds.map((s, i) => {
 
 /* ---------- 5. attributes ---------- */
 
+/**
+ * Game population is a fraction of the real 1180 population, so that armies stay
+ * at game scale: the largest nation starts with about 600k people (60k recruitable)
+ * and tops out around 120k soldiers. PLACEHOLDER, to be tuned.
+ */
+const POPULATION_SCALE = 1 / 30;
 const DENSITY: Record<string, number> = {
-  // people per km² (PLACEHOLDER starting values, to be tested)
+  // real people per km² before POPULATION_SCALE (PLACEHOLDER starting values, to be tested)
   FRA: 30, ENG: 24, HRE: 20, VEN: 40, PAP: 28, SIC: 24, CAS: 11, LEO: 11, POR: 12, NAV: 12, ARA: 13,
   ALM: 16, SCO: 8, IRL: 8, WAL: 9, DEN: 14, POL: 10, HUN: 9,
 };
@@ -343,7 +349,7 @@ PROVINCES.forEach((prov, pi) => {
     const gold = inZone(ll, GOLD_SITES) || rand() < (terrain === 'mountain' ? 0.05 : 0.01);
     const areaKm2 = Math.abs(ringArea(poly)) / (PX_PER_KM * PX_PER_KM);
     const density = DENSITY[prov.nation] ?? 12;
-    const basePopulation = Math.round((areaKm2 * density * TERRAIN_POP[terrain] * (s.isCapital ? 1.8 : 1) * (0.85 + rand() * 0.3)) / 100) * 100;
+    const basePopulation = Math.round((areaKm2 * density * TERRAIN_POP[terrain] * (s.isCapital ? 1.8 : 1) * (0.85 + rand() * 0.3) * POPULATION_SCALE) / 10) * 10;
 
     regions.push({
       id, name, province: prov.id, terrain, iron, gold, basePopulation,

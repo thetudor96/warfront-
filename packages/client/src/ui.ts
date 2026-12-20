@@ -1,7 +1,7 @@
 // The HTML side of the interface: top bar, side panel, event log, nation picker.
 
 import {
-  BUILDING_TYPES, MAP, NATIONS, PROVINCES, RECRUITABLE_SHARE, REGIONS, RESOURCE_KEYS, UNIT_TYPES, edgeDays,
+  BUILDING_TYPES, MAP, NATIONS, PROVINCES, REGIONS, recruitableNow, RESOURCE_KEYS, UNIT_TYPES, edgeDays,
   formatDate, regionDailyProduction, scaleResources, toDate, type ArmyState, type MatchSnapshot, type Resources,
 } from '@warfront/shared';
 import { store } from './state.ts';
@@ -172,7 +172,14 @@ function cityHtml(s: MatchSnapshot, provinceId: string) {
   const garrison = s.armies.find((a) => a.status === 'garrison' && a.region === pdef.capitalRegion && a.nation === store.nation);
   const pop = pdef.regions.reduce((sum, rid) => sum + (s.regions.find((r) => r.id === rid)?.population ?? 0), 0);
   const pending = s.recruitOrders.filter((o) => o.province === provinceId);
-  const pool = Math.max(0, Math.floor(pop * RECRUITABLE_SHARE) - pending.reduce((x, o) => x + o.count, 0));
+  const me = store.nation;
+  const pool = recruitableNow({
+    provincePopulation: pop,
+    provincePending: pending.reduce((x, o) => x + o.count, 0),
+    nationPopulation: s.regions.filter((r) => r.owner === me).reduce((x, r) => x + r.population, 0),
+    nationSoldiers: s.armies.filter((a) => a.nation === me).reduce((x, a) => x + a.size, 0),
+    nationPending: s.recruitOrders.reduce((x, o) => x + o.count, 0),
+  });
   const building = s.buildOrders.filter((o) => o.province === provinceId);
   const freeGenerals = s.generals.filter((g) => g.alive && !s.armies.some((a) => a.general?.id === g.id));
   const waiting = prov.waiting!;
@@ -206,7 +213,7 @@ function cityHtml(s: MatchSnapshot, provinceId: string) {
       <input id="rcount" type="number" min="10" step="10" value="100" />
       <button id="rgo">Recruit</button>
       <div id="rcost" class="muted"></div>
-      <div class="muted">Recruitable now: ${fmt(pool)} (10% of ${fmt(pop)} people)</div>
+      <div class="muted">Recruitable now: ${fmt(pool)} (10% of the people, nation-wide and in this province)</div>
     </div>
     ${pending.length ? `<ul class="list">${pending.map((o) => `<li>${o.count} ${esc(UNIT_TYPES[o.unitType].name.replace(' (placeholder)', ''))} · ready ${esc(formatDate(o.completeDay))}</li>`).join('')}</ul>` : ''}
 
