@@ -1,0 +1,58 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #2a2118; background: #1d1a16; }
+button { font: inherit; cursor: pointer; border: 1px solid #6b5636; background: #8a6a3b; color: #fff; padding: 4px 10px; border-radius: 4px; }
+button:hover:not(:disabled) { background: #9c7a45; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.small { padding: 1px 8px; font-size: 12px; }
+button.link { background: none; border: none; color: #e8d9b5; text-decoration: underline; }
+input, select { font: inherit; padding: 3px 5px; border: 1px solid #b9a77f; border-radius: 3px; background: #fffaf0; }
+input[type=number] { width: 80px; }
+
+#topbar { position: fixed; top: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; gap: 18px; padding: 0 14px;
+  background: linear-gradient(#3a2d1d, #2a2015); color: #f4ecd8; z-index: 5; box-shadow: 0 2px 6px #0006; }
+#topbar .brand { font-family: Georgia, serif; font-size: 19px; letter-spacing: 1px; color: #ffd34d; }
+#topbar .spacer { flex: 1; }
+#topbar .res { font-variant-numeric: tabular-nums; }
+#topbar .dayprog { display: inline-block; width: 50px; height: 5px; background: #0005; border-radius: 3px; vertical-align: middle; margin-left: 6px; }
+#topbar .dayprog span { display: block; height: 100%; background: #ffd34d; border-radius: 3px; }
+.chip { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; border: 1px solid #0007; vertical-align: -1px; }
+
+main { position: fixed; top: 44px; bottom: 0; left: 0; right: 0; display: flex; }
+#game { flex: 1; min-width: 0; }
+#panel { width: 340px; overflow-y: auto; background: #f4ecd8; border-left: 3px solid #6b5636; padding: 12px 14px 80px; }
+#panel h3 { margin: 0 0 2px; font-family: Georgia, serif; font-size: 20px; }
+#panel h4 { margin: 16px 0 6px; font-family: Georgia, serif; border-bottom: 1px solid #c9b88f; padding-bottom: 2px; }
+#panel .sub { color: #6b5a40; margin-bottom: 8px; }
+.kv { width: 100%; border-collapse: collapse; }
+.kv td { padding: 2px 0; vertical-align: top; }
+.kv td:first-child { color: #6b5a40; width: 42%; }
+.buildings { width: 100%; border-collapse: collapse; }
+.buildings td { padding: 2px 0; }
+.buildings td:nth-child(2) { text-align: center; width: 30px; font-weight: bold; }
+.buildings td:last-child { text-align: right; }
+.tag { font: 11px system-ui; background: #e3c98d; color: #5a4313; border-radius: 3px; padding: 0 5px; vertical-align: 2px; }
+.muted { color: #7d6c51; font-size: 12.5px; }
+.list { margin: 4px 0; padding-left: 18px; }
+.help li { margin-bottom: 6px; }
+.recruit, .form, .buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.recruit select { flex: 1 1 100%; }
+.check { display: block; margin: 4px 0; font-size: 13px; }
+.bar { display: inline-block; width: 110px; height: 8px; background: #d8ccae; border-radius: 4px; vertical-align: middle; }
+.bar span { display: block; height: 100%; background: #6f8b3a; border-radius: 4px; }
+
+#log { position: fixed; left: 10px; bottom: 10px; width: min(520px, calc(100% - 370px)); max-height: 190px; overflow: hidden; z-index: 4;
+  background: #2a2015d9; color: #f4ecd8; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; pointer-events: none; }
+#log:empty { display: none; }
+#log small { color: #d9b86c; margin-right: 6px; }
+
+#toast { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 10; background: #2a2015; color: #fff;
+  padding: 8px 16px; border-radius: 6px; box-shadow: 0 3px 10px #0008; }
+#modal { position: fixed; inset: 0; background: #000a; z-index: 20; display: flex; align-items: center; justify-content: center; }
+#modal[hidden], #toast[hidden] { display: none; }
+.dialog { background: #f4ecd8; border: 3px solid #6b5636; border-radius: 8px; padding: 18px 22px; width: min(640px, 94vw); max-height: 88vh; overflow-y: auto; }
+.dialog h2 { margin: 0 0 6px; font-family: Georgia, serif; }
+.dialog label { display: block; margin: 10px 0; }
+.nations { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+.nation { text-align: left; background: #fffaf0; color: #2a2118; border-color: #c9b88f; }
+.nation:hover:not(:disabled) { background: #f1e3bf; }
+.nation small { display: block; color: #7d6c51; margin-left: 17px; }

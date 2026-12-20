@@ -1,0 +1,29 @@
+{
+  "name": "warfront",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm run dev -w @warfront/server\" \"npm run dev -w @warfront/client\"",
+    "build": "npm run build -w @warfront/client",
+    "start": "npm run start -w @warfront/server",
+    "map": "tsx tools/map/generate.ts",
+    "typecheck": "tsc -p packages/shared && tsc -p packages/server && tsc -p packages/client",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/d3-delaunay": "^6.0.4",
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "d3-delaunay": "^6.0.4",
+    "polygon-clipping": "^0.15.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}

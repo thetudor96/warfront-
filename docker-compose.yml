@@ -1,0 +1,54 @@
+# Everything Warfront needs: the game server (which also serves the client),
+# PostgreSQL for the game state and Redis for BullMQ timers.
+#
+#   docker compose up --build        → open http://localhost:3000
+#   docker compose up db redis       → only the databases, for `npm run dev`
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: warfront
+      POSTGRES_PASSWORD: warfront
+      POSTGRES_DB: warfront
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warfront"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://warfront:warfront@db:5432/warfront
+      REDIS_URL: redis://redis:6379
+      # 1 = real pace (1 real day = 1 game year). 60 makes a game day last about 4 seconds.
+      TIME_SCALE: ${TIME_SCALE:-1}
+      NEW_MATCH: ${NEW_MATCH:-0}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
