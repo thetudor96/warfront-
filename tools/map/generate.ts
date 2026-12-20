@@ -20,7 +20,7 @@ import { dirname, resolve } from 'node:path';
 import type { MapData, NationDef, Point, ProvinceDef, RegionDef, Terrain } from '../../packages/shared/src/types.ts';
 import {
   BOUNDS, FOREST_ZONES, GOLD_SITES, IRON_SITES, LANDMASSES, MOUNTAIN_ZONES, NATIONS, PROVINCES,
-  RIVER_ZONES, STRAITS, type LonLat,
+  PROVINCE_COST, RIVER_ZONES, STRAITS, TOWNS, type LonLat,
 } from './sources.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -200,7 +200,7 @@ const dist = new Float64Array(GW * GH).fill(Infinity);
       if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
       const n = ny * GW + nx;
       if (landOf[n] < 0) continue;
-      const nd = d + w;
+      const nd = d + w * (PROVINCE_COST[PROVINCES[provOf[c]].id] ?? 1);
       if (nd < dist[n]) {
         dist[n] = nd;
         provOf[n] = provOf[c];
@@ -215,7 +215,7 @@ for (let c = 0; c < provOf.length; c++) if (provOf[c] >= 0) provCells[provOf[c]]
 
 /* ---------- 3. regions per province (k-means) ---------- */
 
-const TARGET_CELLS_PER_REGION = 55;
+const TARGET_CELLS_PER_REGION = 140;
 interface Seed { prov: number; pt: Point; landmass: number; isCapital: boolean }
 const seeds: Seed[] = [];
 
@@ -225,7 +225,7 @@ PROVINCES.forEach((prov, pi) => {
     warnings.push(`${prov.id}: no land cells (capital swallowed by a neighbour)`);
     return;
   }
-  const k = Math.max(1, Math.min(7, Math.round(cells.length / TARGET_CELLS_PER_REGION)));
+  const k = Math.min(7, Math.max(Math.min(2, cells.length), Math.round(cells.length / TARGET_CELLS_PER_REGION)));
   const pts = cells.map(cellCenter);
   const capPt = capitals[pi].pt;
   // farthest-point initialisation from the capital
@@ -270,6 +270,7 @@ PROVINCES.forEach((prov, pi) => {
 const delaunay = Delaunay.from(seeds.map((s) => s.pt));
 const voronoi = delaunay.voronoi([0, 0, WIDTH, HEIGHT]);
 
+const orphans: Point[][] = [];
 const polys: (Point[] | null)[] = seeds.map((s, i) => {
   const cell = voronoi.cellPolygon(i) as Point[] | null;
   if (!cell) return null;
@@ -277,16 +278,28 @@ const polys: (Point[] | null)[] = seeds.map((s, i) => {
   const ring = land[s.landmass].ring;
   const clipped = polygonClipping.intersection([cell as [number, number][]], [[...ring, ring[0]] as [number, number][]]);
   // keep the piece that contains the seed, else the largest piece
-  let best: Point[] | null = null, bestA = -1;
-  for (const poly of clipped) {
-    const outer = poly[0] as Point[];
-    const open = outer.slice(0, -1);
-    if (pointInRing(s.pt, open)) return open;
-    const a = Math.abs(ringArea(open));
-    if (a > bestA) { bestA = a; best = open; }
-  }
-  return best;
+  const pieces = clipped.map((poly) => (poly[0] as Point[]).slice(0, -1));
+  let keep = pieces.findIndex((open) => pointInRing(s.pt, open));
+  if (keep < 0) keep = pieces.reduce((bi, open, j) => (Math.abs(ringArea(open)) > Math.abs(ringArea(pieces[bi])) ? j : bi), 0);
+  pieces.forEach((open, j) => { if (j !== keep) orphans.push(open); });
+  return pieces[keep] ?? null;
 });
+
+// Give each leftover piece of land (cut off from its own cell by the coast) to the
+// neighbouring cell it shares the longest border with, so the map has no holes.
+const sharedVertices = (a: Point[], b: Point[]) =>
+  a.filter((p) => b.some((q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01)).length;
+for (const piece of orphans) {
+  let best = -1, bestShared = 1;
+  polys.forEach((poly, j) => {
+    if (!poly) return;
+    const n = sharedVertices(piece, poly);
+    if (n > bestShared) { bestShared = n; best = j; }
+  });
+  if (best < 0) continue;
+  const merged = polygonClipping.union([[...polys[best]!, polys[best]![0]] as [number, number][]], [[...piece, piece[0]] as [number, number][]]);
+  if (merged.length === 1 && merged[0].length === 1) polys[best] = (merged[0][0] as Point[]).slice(0, -1);
+}
 
 /* ---------- 5. attributes ---------- */
 
@@ -324,7 +337,9 @@ PROVINCES.forEach((prov, pi) => {
     const centroid = ringCentroid(poly);
     const ll = unproject(centroid);
     let name: string;
+    const town = s.isCapital ? null : TOWNS.find((t) => !usedNames.has(t.city) && t.id !== prov.id && pointInRing(project(t.at), poly));
     if (s.isCapital) name = prov.city;
+    else if (town) name = town.city;
     else {
       const cap = capitals[pi].pt;
       const ang = Math.atan2(-(centroid[1] - cap[1]), centroid[0] - cap[0]);
@@ -345,6 +360,8 @@ PROVINCES.forEach((prov, pi) => {
       if (northern) terrain = r < 0.55 ? 'pasture' : r < 0.75 ? 'forest' : r < 0.9 ? 'farmland' : 'rocky_river';
       else terrain = r < 0.45 ? 'farmland' : r < 0.7 ? 'pasture' : r < 0.93 ? 'forest' : 'rocky_river';
     }
+    // a province capital sits in farmland unless it's in the mountains
+    if (s.isCapital && terrain !== 'mountain') terrain = 'farmland';
     const iron = inZone(ll, IRON_SITES) || rand() < (terrain === 'mountain' || terrain === 'rocky_river' ? 0.25 : 0.06);
     const gold = inZone(ll, GOLD_SITES) || rand() < (terrain === 'mountain' ? 0.05 : 0.01);
     const areaKm2 = Math.abs(ringArea(poly)) / (PX_PER_KM * PX_PER_KM);
@@ -354,6 +371,11 @@ PROVINCES.forEach((prov, pi) => {
     regions.push({
       id, name, province: prov.id, terrain, iron, gold, basePopulation,
       centroid: [round1(centroid[0]), round1(centroid[1])],
+      town: (() => {
+        const t: Point = s.isCapital ? capitals[pi].pt : town ? project(town.at) : centroid;
+        return [round1(t[0]), round1(t[1])] as Point;
+      })(),
+      roads: [],
       polygon: poly.map(([x, y]) => [round1(x), round1(y)] as Point),
       neighbors: [],
       areaKm2: Math.round(areaKm2),
@@ -399,25 +421,82 @@ for (let i = 0; i < seeds.length; i++) {
   }
 }
 const provById = new Map(provinceDefs.map((p) => [p.id, p]));
+const nearestRegion = (ll: LonLat) => {
+  const pt = project(ll);
+  const inside = regions.find((r) => pointInRing(pt, r.polygon));
+  if (inside) return inside;
+  return regions.reduce((a, b) =>
+    Math.hypot(a.centroid[0] - pt[0], a.centroid[1] - pt[1]) <= Math.hypot(b.centroid[0] - pt[0], b.centroid[1] - pt[1]) ? a : b);
+};
 for (const [a, b] of STRAITS) {
-  const pa = provById.get(a), pb = provById.get(b);
-  if (!pa || !pb) { warnings.push(`strait ${a}-${b}: unknown province`); continue; }
-  const ra = regionById.get(pa.capitalRegion)!, rb = regionById.get(pb.capitalRegion)!;
-  // link the two closest regions of the provinces instead of the capitals
-  let best: [RegionDef, RegionDef] = [ra, rb], bd = Infinity;
-  for (const x of pa.regions) for (const y of pb.regions) {
-    const X = regionById.get(x)!, Y = regionById.get(y)!;
-    const d = Math.hypot(X.centroid[0] - Y.centroid[0], X.centroid[1] - Y.centroid[1]);
-    if (d < bd) { bd = d; best = [X, Y]; }
+  const A = nearestRegion(a), B = nearestRegion(b);
+  if (A.id === B.id) { warnings.push(`strait ${a}–${b}: both shores in ${A.id}`); continue; }
+  if (!A.neighbors.includes(B.id)) {
+    A.neighbors.push(B.id);
+    B.neighbors.push(A.id);
   }
-  if (!best[0].neighbors.includes(best[1].id)) {
-    best[0].neighbors.push(best[1].id);
-    best[1].neighbors.push(best[0].id);
+}
+
+/* ---------- roads ---------- */
+// Roads link every region's town to its province capital, and each capital to the
+// capitals of neighbouring provinces. Armies march only along roads.
+const townDist = (a: string, b: string) => {
+  const A = regionById.get(a)!.town, B = regionById.get(b)!.town;
+  return Math.hypot(A[0] - B[0], A[1] - B[1]);
+};
+/** Shortest chain of neighbouring regions from a to b, staying inside `allowed`. */
+function regionPath(a: string, b: string, allowed: Set<string>): string[] | null {
+  const dist = new Map([[a, 0]]), prev = new Map<string, string>(), open = new Set([a]);
+  while (open.size) {
+    let cur = '', best = Infinity;
+    for (const id of open) if (dist.get(id)! < best) { best = dist.get(id)!; cur = id; }
+    open.delete(cur);
+    if (cur === b) break;
+    for (const n of regionById.get(cur)!.neighbors) {
+      if (!allowed.has(n)) continue;
+      const nd = best + townDist(cur, n);
+      if (nd < (dist.get(n) ?? Infinity)) { dist.set(n, nd); prev.set(n, cur); open.add(n); }
+    }
+  }
+  if (!prev.has(b)) return null;
+  const path = [b];
+  while (path[0] !== a) path.unshift(prev.get(path[0])!);
+  return path;
+}
+const addRoad = (path: string[]) => {
+  for (let i = 0; i < path.length - 1; i++) {
+    const A = regionById.get(path[i])!, B = regionById.get(path[i + 1])!;
+    if (!A.roads.includes(B.id)) { A.roads.push(B.id); B.roads.push(A.id); }
+  }
+};
+const allRegions = new Set(regions.map((r) => r.id));
+for (const p of provinceDefs) {
+  const inside = new Set(p.regions);
+  for (const rid of p.regions) {
+    if (rid === p.capitalRegion) continue;
+    const path = regionPath(p.capitalRegion, rid, inside) ?? regionPath(p.capitalRegion, rid, allRegions);
+    if (path) addRoad(path);
+    else warnings.push(`${rid}: no road to its capital`);
+  }
+}
+const provinceOf = (rid: string) => regionById.get(rid)!.province;
+const linked = new Set<string>();
+for (const r of regions) {
+  for (const n of r.neighbors) {
+    const pa = provinceOf(r.id), pb = provinceOf(n);
+    if (pa === pb) continue;
+    const key = [pa, pb].sort().join('|');
+    if (linked.has(key)) continue;
+    linked.add(key);
+    const A = provById.get(pa)!, B = provById.get(pb)!;
+    const both = new Set([...A.regions, ...B.regions]);
+    const path = regionPath(A.capitalRegion, B.capitalRegion, both);
+    if (path) addRoad(path);
   }
 }
 
 // Connectivity report per landmass: isolated regions are a data bug.
-for (const r of regions) if (r.neighbors.length === 0) warnings.push(`${r.id}: no neighbours`);
+for (const r of regions) if (r.roads.length === 0) warnings.push(`${r.id}: no roads`);
 
 const nations: NationDef[] = NATIONS.map((n) => ({ id: n.id, name: n.name, color: n.color, capitalProvince: n.capital }));
 for (const n of nations) if (!provById.has(n.capitalProvince)) warnings.push(`${n.id}: capital province missing`);

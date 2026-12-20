@@ -27,9 +27,10 @@ To play as two nations on one Mac, open a second browser (or a private window) a
 ## How to play
 
 - Drag to move the map; scroll or pinch to zoom.
-- Click a region to see it. Click one of your **cities** (the dots) to build, recruit and form armies.
+- Click a region to see it. Click one of your **cities** (the dots) to see its two tabs: **Economy** (production, buildings, the monthly transfer) and **Army** (recruiting, the garrison, forming armies).
 - Form an army in a city from its garrison and one of your 3 generals.
-- Select an army, then **right-click** a region (or press **Move**, then click) to march. Forced march is 50% faster but tires the army; tired armies fight worse and desert.
+- Select an army, then **right-click** a region (or press **Move**, then click) to march. Armies follow the roads. Forced march is 50% faster but tires the army; tired armies fight worse and desert.
+- The round 🌳 button at the bottom left opens the research tree, a placeholder for now.
 - Every game week each region sends its production to its province capital. Once a month, on a day only you know, each capital sends everything to your national stock.
 - An army alone in an enemy region occupies it and takes 30% of its production. Beat the garrison of a province capital and the whole province is yours, with the resources waiting there.
 
@@ -82,7 +83,9 @@ The general names, population densities and production numbers are also starting
 
 ## The map
 
-The map is real geography, simplified: coastlines are hand-drawn and smoothed, and province borders are grown outward from the real 1180 capital cities, then split into up to 7 regions each. 18 nations, 169 provinces and 850 regions, from Ireland to Hungary and from Denmark to Sicily. Ownership follows the 1180 situation, simplified (for example, vassals are folded into their liege). Edit `tools/map/sources.ts` and run `npm run map` to change it.
+The map is real geography, simplified: coastlines are hand-drawn and smoothed, and province borders are grown outward from the real 1180 capital cities, then split into up to 7 regions each. 18 nations, 56 provinces and 290 regions, from Ireland to Hungary and from Denmark to Sicily. Provinces are big (France has 5) and each holds 2 to 7 regions, named after real towns where one lies inside.
+
+Roads link every region's town to its province capital, and each capital to the capitals of neighbouring provinces, with a few sea crossings (Dover–Calais, Messina, the Great Belt and others). Armies march only along roads. Ownership follows the 1180 situation, simplified (for example, vassals are folded into their liege). Edit `tools/map/sources.ts` and run `npm run map` to change it.
 
 ## Not in milestone 1 yet
 

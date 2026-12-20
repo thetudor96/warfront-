@@ -18,15 +18,21 @@ const days = (w: World, n: number, rng = seq()) => {
 };
 
 describe('map', () => {
-  it('has the 1180 slice with connected regions', () => {
-    expect(MAP.provinces.length).toBeGreaterThan(100);
+  it('has big provinces (France has 4 to 5) of up to 7 regions, all linked by roads', () => {
+    const france = MAP.provinces.filter((p) => p.nation === 'FRA').length;
+    expect(france).toBeGreaterThanOrEqual(4);
+    expect(france).toBeLessThanOrEqual(5);
+    for (const p of MAP.provinces) {
+      for (const r of p.regions) expect(findPath(p.capitalRegion, r, 22)).not.toBeNull();
+    }
+    for (const r of MAP.regions) for (const n of r.roads) expect(REGIONS.get(n)!.roads).toContain(r.id);
     for (const p of MAP.provinces) {
       expect(p.regions.length).toBeGreaterThanOrEqual(1);
       expect(p.regions.length).toBeLessThanOrEqual(7);
     }
     for (const r of MAP.regions) for (const n of r.neighbors) expect(REGIONS.get(n)!.neighbors).toContain(r.id);
   });
-  it('lets an army walk from Paris to Vienna and from London to Paris (via the strait)', () => {
+  it('lets an army march by road from Paris to Vienna and from London to Paris (via the strait)', () => {
     const paris = PROVINCES.get('paris')!.capitalRegion;
     expect(findPath(paris, PROVINCES.get('austria')!.capitalRegion, 22)).not.toBeNull();
     expect(findPath(PROVINCES.get('london')!.capitalRegion, paris, 22)).not.toBeNull();

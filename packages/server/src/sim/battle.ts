@@ -174,7 +174,7 @@ function endBattle(w: World, b: Battle, loser: string) {
 
 /** Losing field armies fall back to a neighbouring region, preferring their own land. Trapped armies are destroyed. */
 function retreat(w: World, a: Army) {
-  const options = regionDef(a.region).neighbors.filter((n) => hostileArmiesIn(w, n, a.nation).length === 0);
+  const options = regionDef(a.region).roads.filter((n) => hostileArmiesIn(w, n, a.nation).length === 0);
   const own = options.filter((n) => isOwnLand(w, a.nation, n));
   const to = own[0] ?? options[0];
   if (!to) {

@@ -90,13 +90,14 @@ export const LANDMASSES: { id: string; outline: LonLat[] }[] = [
   { id: 'zealand', outline: ZEALAND },
 ];
 
-/** Short sea crossings that armies can use, as pairs of province ids. */
-export const STRAITS: [string, string][] = [
-  ['kent', 'boulogne'],
-  ['messina', 'calabria'],
-  ['zealand', 'jutland'],
-  ['corsica', 'sardinia'],
-  ['dublin', 'gwynedd'],
+/** Short sea crossings that armies can use, as two points [lon, lat] on either shore. */
+export const STRAITS: [LonLat, LonLat][] = [
+  [[1.2, 51.1], [1.9, 50.85]], // Dover – Calais
+  [[15.3, 38.1], [16.0, 38.5]], // Strait of Messina
+  [[11.3, 55.4], [9.9, 55.5]], // Great Belt
+  [[9.2, 41.45], [9.25, 41.15]], // Bonifacio
+  [[-6.2, 53.35], [-4.4, 53.25]], // Dublin – Anglesey
+  [[-5.5, 54.6], [-5.0, 54.85]], // North Channel
 ];
 
 export interface NationSource {
@@ -139,7 +140,8 @@ const p = (id: string, name: string, city: string, lon: number, lat: number, nat
   id, name, city, at: [lon, lat], nation,
 });
 
-export const PROVINCES: ProvinceSource[] = [
+/** Every town on the map. A few are province capitals (see PROVINCE_CAPITALS); the rest name regions. */
+export const TOWNS: ProvinceSource[] = [
   // Kingdom of England (Angevin lands of Henry II)
   p('london', 'Middlesex', 'London', -0.12, 51.51, 'ENG'),
   p('kent', 'Kent', 'Canterbury', 1.08, 51.28, 'ENG'),
@@ -406,3 +408,37 @@ export const GOLD_SITES: [number, number, number][] = [
   [13.3, 50.7, 0.3], // Ore mountains (silver)
   [-4.0, 52.1, 0.25], // Dolaucothi
 ];
+
+/**
+ * The towns that are province capitals, with the province name. Provinces are
+ * deliberately big (France has 5); each is split into up to 7 regions.
+ */
+const PROVINCE_CAPITALS: Record<string, string> = {
+  // England (Angevin lands)
+  london: 'Southern England', york: 'Northern England', gloucester: 'Western England',
+  normandy: 'Normandy', anjou: 'Anjou', guyenne: 'Aquitaine', dublin: 'Lordship of Ireland',
+  // France
+  paris: 'Île-de-France', flanders: 'Flanders', champagne: 'Champagne', berry: 'Berry', toulouse: 'Toulouse',
+  // Holy Roman Empire
+  mainz: 'Rhineland', utrecht: 'Low Countries', saxony: 'Saxony', bavaria: 'Bavaria', swabia: 'Swabia', bohemia: 'Bohemia',
+  lombardy: 'Lombardy', lorraine: 'Lorraine', austria: 'Austria', tuscany: 'Tuscany',
+  corsica: 'Corsica', sardinia: 'Sardinia',
+  // Italy
+  venice: 'Venice', rome: 'Papal States', naples: 'Campania', apulia: 'Apulia', palermo: 'Sicily',
+  // Iberia
+  coimbra: 'Portugal', lisbon: 'Estremadura', leon: 'León', galicia: 'Galicia', toledo: 'Toledo', burgos: 'Old Castile',
+  pamplona: 'Navarre', zaragoza: 'Aragon', barcelona: 'Catalonia', provence: 'Provence',
+  seville: 'Seville', cordoba: 'Córdoba', granada: 'Granada', valencia: 'Valencia',
+  // British Isles
+  perth: 'Scotia', moray: 'Moray', lothian: 'Lothian', gwynedd: 'Wales',
+  connacht: 'Connacht', desmond: 'Munster', ulster: 'Ulster',
+  // North and east
+  zealand: 'Zealand', jutland: 'Jutland', greater_poland: 'Greater Poland', silesia: 'Silesia',
+  gyor: 'Western Hungary', zagreb: 'Croatia',
+};
+
+export const PROVINCES: ProvinceSource[] = TOWNS.filter((t) => t.id in PROVINCE_CAPITALS)
+  .map((t) => ({ ...t, name: PROVINCE_CAPITALS[t.id] }));
+
+/** Small states grow less far from their capital (higher = smaller province). */
+export const PROVINCE_COST: Record<string, number> = { venice: 3, rome: 1.4, pamplona: 1.3 };

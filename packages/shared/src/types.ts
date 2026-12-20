@@ -40,6 +40,10 @@ export interface RegionDef {
   centroid: Point;
   polygon: Point[];
   neighbors: string[];
+  /** Where the region's town stands (the city, for a province capital). Roads run between towns. */
+  town: Point;
+  /** Neighbouring regions linked by a road. Armies march only along roads. */
+  roads: string[];
   /** Area in square kilometres (approximate). */
   areaKm2: number;
 }

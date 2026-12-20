@@ -52,6 +52,7 @@ function regionAt(x: number, y: number): string | null {
 export class MapScene extends Phaser.Scene {
   private fills!: Phaser.GameObjects.Graphics;
   private borders!: Phaser.GameObjects.Graphics;
+  private roads!: Phaser.GameObjects.Graphics;
   private overlay!: Phaser.GameObjects.Graphics;
   private armyLayer!: Phaser.GameObjects.Container;
   private labels: Phaser.GameObjects.Text[] = [];
@@ -74,6 +75,7 @@ export class MapScene extends Phaser.Scene {
 
     this.fills = this.add.graphics();
     this.borders = this.add.graphics();
+    this.roads = this.add.graphics();
     this.overlay = this.add.graphics();
     this.armyLayer = this.add.container(0, 0);
 
@@ -239,6 +241,28 @@ export class MapScene extends Phaser.Scene {
     stroke(coast, 1.2, 0x3b4b5c, 0.8);
     stroke(nat, 2.2, 0x1a1208, 0.9);
 
+    // roads between towns: armies march along these
+    const rg = this.roads.clear();
+    const drawn = new Set<string>();
+    for (const r of MAP.regions) {
+      for (const n of r.roads) {
+        const key = r.id < n ? `${r.id}|${n}` : `${n}|${r.id}`;
+        if (drawn.has(key)) continue;
+        drawn.add(key);
+        const b = REGIONS.get(n)!.town;
+        rg.lineStyle(3 / z, 0xf4ecd8, 0.55);
+        rg.lineBetween(r.town[0], r.town[1], b[0], b[1]);
+        rg.lineStyle(1.8 / z, 0x5a3a16, 0.95);
+        rg.lineBetween(r.town[0], r.town[1], b[0], b[1]);
+      }
+    }
+    // towns of non-capital regions
+    for (const r of MAP.regions) {
+      if (PROVINCES.get(r.province)!.capitalRegion === r.id) continue;
+      rg.fillStyle(0x6b4a22, 1);
+      rg.fillCircle(r.town[0], r.town[1], 1.6 / Math.sqrt(z));
+    }
+
     // cities
     const mainCapitals = new Set(MAP.nations.map((n) => n.capitalProvince));
     for (const p of MAP.provinces) {
@@ -278,7 +302,7 @@ export class MapScene extends Phaser.Scene {
       }
       if (a && path?.length) {
         g.lineStyle(2.5 / z, store.pickingFor === a.id ? 0xffffff : 0xfff3b0, 0.95);
-        const pts = [a.region, ...path].map((id) => REGIONS.get(id)!.centroid);
+        const pts = [a.region, ...path].map((id) => REGIONS.get(id)!.town);
         for (let i = 0; i < pts.length - 1; i++) g.lineBetween(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
         const end = pts[pts.length - 1];
         g.fillStyle(0xffffff, 1);
@@ -297,9 +321,9 @@ export class MapScene extends Phaser.Scene {
     const perRegion = new Map<string, number>();
     for (const a of snap.armies) {
       if (a.status === 'garrison') continue;
-      let [x, y] = REGIONS.get(a.region)!.centroid;
+      let [x, y] = REGIONS.get(a.region)!.town;
       if (a.path?.length && a.progress) {
-        const [nx, ny] = REGIONS.get(a.path[0])!.centroid;
+        const [nx, ny] = REGIONS.get(a.path[0])!.town;
         x += (nx - x) * a.progress;
         y += (ny - y) * a.progress;
       }
@@ -319,7 +343,7 @@ export class MapScene extends Phaser.Scene {
       this.armyLayer.add(c);
     }
     for (const b of snap.battles) {
-      const [x, y] = REGIONS.get(b.region)!.centroid;
+      const [x, y] = REGIONS.get(b.region)!.town;
       const t = this.add.text(x, y - 18 * s, '⚔', { fontSize: '20px', color: '#b00000', stroke: '#fff', strokeThickness: 3, resolution: 2 })
         .setOrigin(0.5).setScale(s);
       this.armyLayer.add(t);

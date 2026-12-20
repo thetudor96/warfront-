@@ -19,8 +19,8 @@ export function province(id: string): ProvinceDef {
   return p;
 }
 
-/** Distance between two region centres in km. */
+/** Distance between two regions' towns in km. */
 export function distanceKm(a: string, b: string): number {
-  const A = region(a).centroid, B = region(b).centroid;
+  const A = region(a).town, B = region(b).town;
   return Math.hypot(A[0] - B[0], A[1] - B[1]) / MAP.pxPerKm;
 }

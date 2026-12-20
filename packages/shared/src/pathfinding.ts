@@ -6,7 +6,7 @@ export function edgeDays(a: string, b: string, speedKmPerDay: number): number {
   return distanceKm(a, b) / (speedKmPerDay * TERRAIN_SPEED[region(b).terrain]);
 }
 
-/** Fastest route as a list of region ids, excluding the start. Null if unreachable. */
+/** Fastest route along roads, as a list of region ids, excluding the start. Null if unreachable. */
 export function findPath(from: string, to: string, speedKmPerDay: number): string[] | null {
   if (from === to) return [];
   const dist = new Map<string, number>([[from, 0]]);
@@ -21,7 +21,7 @@ export function findPath(from: string, to: string, speedKmPerDay: number): strin
     }
     open.delete(cur);
     if (cur === to) break;
-    for (const n of region(cur).neighbors) {
+    for (const n of region(cur).roads) {
       const nd = best + edgeDays(cur, n, speedKmPerDay);
       if (nd < (dist.get(n) ?? Infinity)) {
         dist.set(n, nd);

@@ -140,7 +140,15 @@ function regionHtml(s: MatchSnapshot, id: string) {
   const isCity = pdef.capitalRegion === id;
   let html = `
     <h3>${esc(def.name)}</h3>
-    <div class="sub">${esc(TERRAIN[def.terrain])} region of <b>${esc(pdef.name)}</b>${isCity ? ' · province capital' : ''}</div>
+    <div class="sub">${esc(TERRAIN[def.terrain])} region of <b>${esc(pdef.name)}</b>${isCity ? ' · province capital' : ''}</div>`;
+  if (isCity && mine && prov.buildings) {
+    html += `<div class="tabs">
+      <button class="tab ${store.cityTab === 'economy' ? 'on' : ''}" data-tab="economy">🏛️ Economy</button>
+      <button class="tab ${store.cityTab === 'army' ? 'on' : ''}" data-tab="army">⚔️ Army</button>
+    </div>`;
+    if (store.cityTab === 'army') return html + cityArmyHtml(s, pdef.id);
+  }
+  html += `
     <table class="kv">
       <tr><td>Owner</td><td>${chip(r.owner)}</td></tr>
       ${r.occupier ? `<tr><td>Occupied by</td><td>${chip(r.occupier)}</td></tr>` : ''}
@@ -162,32 +170,31 @@ function regionHtml(s: MatchSnapshot, id: string) {
     return html;
   }
   if (!mine || !prov.buildings) return html;
-  return html + cityHtml(s, pdef.id);
+  return html + cityEconomyHtml(s, pdef.id);
 }
 
-function cityHtml(s: MatchSnapshot, provinceId: string) {
+function cityEconomyHtml(s: MatchSnapshot, provinceId: string) {
   const pdef = PROVINCES.get(provinceId)!;
   const prov = s.provinces.find((p) => p.id === provinceId)!;
   const b = prov.buildings!;
-  const garrison = s.armies.find((a) => a.status === 'garrison' && a.region === pdef.capitalRegion && a.nation === store.nation);
-  const pop = pdef.regions.reduce((sum, rid) => sum + (s.regions.find((r) => r.id === rid)?.population ?? 0), 0);
-  const pending = s.recruitOrders.filter((o) => o.province === provinceId);
-  const me = store.nation;
-  const pool = recruitableNow({
-    provincePopulation: pop,
-    provincePending: pending.reduce((x, o) => x + o.count, 0),
-    nationPopulation: s.regions.filter((r) => r.owner === me).reduce((x, r) => x + r.population, 0),
-    nationSoldiers: s.armies.filter((a) => a.nation === me).reduce((x, a) => x + a.size, 0),
-    nationPending: s.recruitOrders.reduce((x, o) => x + o.count, 0),
-  });
   const building = s.buildOrders.filter((o) => o.province === provinceId);
-  const freeGenerals = s.generals.filter((g) => g.alive && !s.armies.some((a) => a.general?.id === g.id));
-  const waiting = prov.waiting!;
   const month = toDate(s.gameDay);
-
+  let total = scaleResources(regionDailyProduction(REGIONS.get(pdef.regions[0])!, b, 0), 0);
+  const rows = pdef.regions.map((rid) => {
+    const rs = s.regions.find((r) => r.id === rid)!;
+    const week = rs.occupier ? null : scaleResources(regionDailyProduction(REGIONS.get(rid)!, b, rs.population), 7);
+    if (week) total = { food: total.food + week.food, materials: total.materials + week.materials, iron: total.iron + week.iron, gold: total.gold + week.gold };
+    return `<tr><td><a href="#" data-goto="${esc(rid)}">${esc(REGIONS.get(rid)!.name)}</a></td><td>${week ? costText(week, '–') : '<i>occupied</i>'}</td></tr>`;
+  }).join('');
   return `
-    <h4>City of ${esc(pdef.city.name)}</h4>
-    <p class="muted">Waiting for the monthly transfer (day ${prov.transferDay} of the month, today is day ${month.day}):<br/>${costText(waiting, 'nothing yet')}</p>
+    <h4>Province of ${esc(pdef.name)}</h4>
+    <table class="kv">
+      <tr><td>Production</td><td>${costText(total, '–')} / week</td></tr>
+      <tr><td>Waiting in the city</td><td>${costText(prov.waiting!, 'nothing yet')}</td></tr>
+      <tr><td>Monthly transfer</td><td>day ${prov.transferDay} (today is day ${month.day})</td></tr>
+    </table>
+    <h4>Regions (per week)</h4>
+    <table class="kv">${rows}</table>
 
     <h4>Buildings <span class="tag">placeholder list</span></h4>
     <table class="buildings">
@@ -203,7 +210,28 @@ function cityHtml(s: MatchSnapshot, provinceId: string) {
         return `<tr title="${esc(t.description)}"><td>${esc(t.name.replace(' (placeholder)', ''))}${t.inactive ? ' <span class="tag">later</span>' : ''}</td><td>${lvl}</td><td>${btn}</td></tr>`;
       }).join('')}
     </table>
+    <p class="muted">Hover a building to see what it does.</p>`;
+}
 
+function cityArmyHtml(s: MatchSnapshot, provinceId: string) {
+  const pdef = PROVINCES.get(provinceId)!;
+  const prov = s.provinces.find((p) => p.id === provinceId)!;
+  const b = prov.buildings!;
+  const garrison = s.armies.find((a) => a.status === 'garrison' && a.region === pdef.capitalRegion && a.nation === store.nation);
+  const pop = pdef.regions.reduce((sum, rid) => sum + (s.regions.find((r) => r.id === rid)?.population ?? 0), 0);
+  const pending = s.recruitOrders.filter((o) => o.province === provinceId);
+  const me = store.nation;
+  const pool = recruitableNow({
+    provincePopulation: pop,
+    provincePending: pending.reduce((x, o) => x + o.count, 0),
+    nationPopulation: s.regions.filter((r) => r.owner === me).reduce((x, r) => x + r.population, 0),
+    nationSoldiers: s.armies.filter((a) => a.nation === me).reduce((x, a) => x + a.size, 0),
+    nationPending: s.recruitOrders.reduce((x, o) => x + o.count, 0),
+  });
+  const freeGenerals = s.generals.filter((g) => g.alive && !s.armies.some((a) => a.general?.id === g.id));
+  const here = s.armies.filter((a) => a.nation === me && a.status !== 'garrison' && pdef.regions.includes(a.region));
+
+  return `
     <h4>Recruit <span class="tag">placeholder units</span></h4>
     <div class="recruit">
       <select id="rtype">${Object.values(UNIT_TYPES).map((u) => {
@@ -226,6 +254,9 @@ function cityHtml(s: MatchSnapshot, provinceId: string) {
       </div>
       ${freeGenerals.length ? '' : '<p class="muted">All your generals already lead armies.</p>'}`
       : '<p class="muted">No soldiers in the garrison.</p>'}
+
+    <h4>Your armies in ${esc(pdef.name)}</h4>
+    ${here.length ? `<ul class="list">${here.map((a) => `<li><a href="#" data-army="${a.id}">${esc(a.name)}</a> · ${fmt(a.size)} · ${esc(a.status)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
   `;
 }
 
@@ -235,6 +266,18 @@ function wireRegion(s: MatchSnapshot, id: string) {
     a.addEventListener('click', (e) => {
       e.preventDefault();
       store.select({ kind: 'region', id: a.dataset.goto! });
+    }),
+  );
+  panel.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((t) =>
+    t.addEventListener('click', () => {
+      store.cityTab = t.dataset.tab as 'economy' | 'army';
+      store.emit();
+    }),
+  );
+  panel.querySelectorAll<HTMLAnchorElement>('[data-army]').forEach((a) =>
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      store.select({ kind: 'army', id: Number(a.dataset.army) });
     }),
   );
   const provinceId = REGIONS.get(id)!.province;
@@ -340,6 +383,36 @@ function renderLog(s: MatchSnapshot | null) {
   log.innerHTML = s.events.slice(-6).reverse().map((e) => `<div><small>${esc(formatDate(e.day))}</small> ${esc(e.text)}</div>`).join('');
 }
 
+/* ---------------- research tree (placeholder) ---------------- */
+
+// PLACEHOLDER: the research tree will be designed later. These branches only show
+// the shape of the screen; nothing here can be researched yet.
+const RESEARCH_PLACEHOLDER: { branch: string; nodes: string[] }[] = [
+  { branch: 'Economy', nodes: ['Crop rotation', 'Guilds', 'Trade fairs'] },
+  { branch: 'Military', nodes: ['Levies', 'Conscription (raise the 10% recruitable share)', 'Professional army'] },
+  { branch: 'Logistics', nodes: ['Paved roads', 'Supply trains', 'Pontoon bridges'] },
+  { branch: 'Dark arts of war', nodes: ['Scorched earth', 'Poisoned water'] },
+];
+
+export function showResearch() {
+  const m = $('modal');
+  m.innerHTML = `
+    <div class="dialog research">
+      <h2>🌳 Research tree <span class="tag">coming later</span></h2>
+      <p class="muted">The research tree is still to be designed. This is a placeholder for where it will live.</p>
+      <div class="tree">
+        ${RESEARCH_PLACEHOLDER.map((b) => `
+          <div class="branch">
+            <h4>${esc(b.branch)}</h4>
+            ${b.nodes.map((n) => `<div class="node">🔒 ${esc(n)}</div>`).join('<div class="link-line"></div>')}
+          </div>`).join('')}
+      </div>
+      <button id="closeresearch">Close</button>
+    </div>`;
+  m.hidden = false;
+  $('closeresearch').addEventListener('click', () => (m.hidden = true));
+}
+
 /* ---------------- wiring ---------------- */
 
 let pickerShown = false;
@@ -357,6 +430,7 @@ export function startUi() {
     }
   };
   store.on(render);
+  $('research').addEventListener('click', showResearch);
   setInterval(() => renderTopbar(store.snap), 1000);
   render();
 }

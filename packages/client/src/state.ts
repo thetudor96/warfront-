@@ -19,6 +19,8 @@ class Store {
   /** When set, the next map click picks a march destination for this army. */
   pickingFor: number | null = null;
   forcedMarch = false;
+  /** Which tab the city panel shows. */
+  cityTab: 'economy' | 'army' = 'economy';
   attackOnArrival = true;
   receivedAt = Date.now();
   private listeners = new Set<Listener>();
